@@ -1,0 +1,149 @@
+---
+title: "Launching Roblox accounts from Rift CE"
+description: "Launch any managed Roblox account directly into a game or Roblox home. Support for multi-launch, VIP servers, follow-user, and FPS unlock."
+---
+
+Rift CE authenticates each account through the Roblox authentication API to obtain a short-lived auth ticket, then constructs a `roblox-player://` deep-link URL and hands it to the OS to open Roblox. This works without storing any session cookies in the Roblox client itself — each launch is independent.
+
+## Basic launch flow
+
+<Steps>
+  <Step title="Select an account">
+    Click an account row in the account list to select it.
+  </Step>
+  <Step title="Click Launch">
+    Press the **Launch** button. With no place ID specified, Rift CE opens Roblox home for the account.
+  </Step>
+  <Step title="Auth ticket is fetched">
+    Rift CE sends a POST to `https://auth.roblox.com/v1/authentication-ticket` with the account's `.ROBLOSECURITY` cookie. The `rbx-authentication-ticket` response header value is extracted and embedded in the launch URL.
+  </Step>
+  <Step title="Roblox opens">
+    The OS handles the `roblox-player://` URL and starts the Roblox client. `LastUsed` is updated and saved to the vault.
+  </Step>
+</Steps>
+
+## Launch URL structure
+
+The exact URL format used by `RobloxLauncher` varies by launch type.
+
+<Tabs>
+  <Tab title="Home (no place)">
+    Opens Roblox home without joining any game.
+
+    ```
+    roblox-player:1+launchmode:app+gameinfo:{ticket}+launchtime:{timestamp}
+    ```
+  </Tab>
+  <Tab title="Join a game">
+    Joins a specific place by place ID.
+
+    ```
+    roblox-player:1+launchmode:play+gameinfo:{ticket}+launchtime:{timestamp}
+    +placelauncherurl:https://assetgame.roblox.com/game/PlaceLauncher.ashx
+    ?request=RequestGame
+    &browserTrackerId={randomId}
+    &placeId={placeId}
+    &isPlayTogetherGame=false
+    ```
+  </Tab>
+  <Tab title="Join a specific server">
+    Appends a `gameId` parameter to target a particular server instance.
+
+    ```
+    roblox-player:1+launchmode:play+gameinfo:{ticket}+launchtime:{timestamp}
+    +placelauncherurl:https://assetgame.roblox.com/game/PlaceLauncher.ashx
+    ?request=RequestGame
+    &browserTrackerId={randomId}
+    &placeId={placeId}
+    &isPlayTogetherGame=false
+    &gameId={jobId}
+    ```
+  </Tab>
+  <Tab title="VIP server">
+    Appends `accessCode` and `linkCode` instead of `gameId` for VIP server access.
+
+    ```
+    roblox-player:1+launchmode:play+gameinfo:{ticket}+launchtime:{timestamp}
+    +placelauncherurl:https://assetgame.roblox.com/game/PlaceLauncher.ashx
+    ?request=RequestGame
+    &browserTrackerId={randomId}
+    &placeId={placeId}
+    &isPlayTogetherGame=false
+    &accessCode={accessCode}
+    &linkCode={accessCode}
+    ```
+  </Tab>
+</Tabs>
+
+## Joining a specific game
+
+To launch an account directly into a place, provide a **Place ID** in the launch dialog. You can optionally provide a **Job ID** to target a specific server instance.
+
+### VIP servers
+
+To join a VIP server, prefix the Job ID field with `VIP:` followed by the VIP server access code:
+
+```
+VIP:abc123def456
+```
+
+Rift CE detects the `VIP:` prefix and routes the launch through the `accessCode` / `linkCode` query parameters instead of `gameId`:
+
+```csharp
+if (jobId.StartsWith("VIP:", StringComparison.OrdinalIgnoreCase))
+{
+    var accessCode = jobId[4..];
+    launchUrl += $"&accessCode={accessCode}&linkCode={accessCode}";
+}
+```
+
+## Multi-account launch
+
+`LaunchMultipleAsync` iterates over a list of accounts and launches each one sequentially, waiting between each launch for the duration configured in **Settings → Join Delay** (in seconds).
+
+```csharp
+public async Task LaunchMultipleAsync(
+    IEnumerable<Account> accounts, long placeId, string jobId = "")
+{
+    var delay = App.Settings.JoinDelay;
+    foreach (var account in accounts)
+    {
+        await LaunchAsync(account, placeId, jobId);
+        if (delay > 0)
+            await Task.Delay(delay * 1000);
+    }
+}
+```
+
+Select multiple accounts in the account list, then click **Launch All** to launch them into the same place. The join delay prevents Roblox's servers from rate-limiting rapid join requests.
+
+## Follow user
+
+The **Follow** feature looks up a target user's current game presence via `https://presence.roblox.com/v1/presence/users` and joins the same server instance.
+
+```csharp
+public async Task<bool> FollowUserAsync(Account account, long targetUserId)
+```
+
+If the target user is not currently in a game, the launch is aborted and the `LaunchCompleted` event fires with a failure message.
+
+## FPS unlock
+
+When **Settings → Unlock FPS** is enabled, Rift CE patches the Roblox client settings file before each launch via `ClientSettingsPatcher.PatchFpsUnlock(App.Settings.MaxFps)`. Set your desired frame rate cap in **Settings → Max FPS**.
+
+## Multi-Roblox
+
+Running more than one Roblox client at a time requires removing the singleton mutex that Roblox creates to prevent multiple instances. Enable **Settings → Multi-Roblox** and Rift CE will call `RobloxMutexHelper.KillSingletonMutex()` before each launch.
+
+<Note>
+  Multi-Roblox works by killing the Roblox singleton mutex immediately before each new launch. Disable this setting if you only ever run one account at a time — it avoids unnecessary process enumeration on every launch.
+</Note>
+
+## Launch events
+
+`RobloxLauncher` exposes two events you can subscribe to for status feedback:
+
+| Event | Signature | Fires when |
+|---|---|---|
+| `LaunchStarted` | `Action<Account, string>` | The launch sequence begins. The string is a short status message such as `"Joining 12345..."`. |
+| `LaunchCompleted` | `Action<Account, bool, string>` | The launch succeeds or fails. The bool indicates success; the string contains a result message. |

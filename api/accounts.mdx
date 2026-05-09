@@ -1,0 +1,157 @@
+---
+title: "Account list and status endpoints"
+description: "GET /getaccounts returns all managed accounts with username, userId, group, alias, and status. GET /running checks if the server is up."
+---
+
+The account endpoints let you inspect the state of the Rift CE server and retrieve account data. `GET /running` is a no-auth health check. `GET /getaccounts` returns the full account list. `GET /getcookie` retrieves the raw `.ROBLOSECURITY` cookie for a single account — a sensitive operation gated by its own permission flag.
+
+---
+
+## GET /running
+
+Returns the server status, version string, and total number of accounts in the vault. This endpoint requires no authentication and accepts no parameters. Use it to verify the server is reachable before issuing further requests.
+
+### Response fields
+
+<ResponseField name="running" type="boolean" required>
+  Always `true` when the server is responding. If the server is not running, the connection will be refused before this field is ever returned.
+</ResponseField>
+
+<ResponseField name="version" type="string" required>
+  The Rift CE application version string.
+</ResponseField>
+
+<ResponseField name="accounts" type="number" required>
+  Total count of accounts currently loaded in the vault.
+</ResponseField>
+
+### Example
+
+<CodeGroup>
+
+```bash request
+curl http://localhost:7963/running
+```
+
+```json response
+{
+  "running": true,
+  "version": "1.0.0",
+  "accounts": 5
+}
+```
+
+</CodeGroup>
+
+---
+
+## GET /getaccounts
+
+Returns a JSON array of all accounts managed by Rift CE. Each object contains the account's public metadata and live status. Raw cookies are **not** included in this response — use `GET /getcookie` if you need them.
+
+**Permission required:** `WebServerAllowGetAccounts` (enabled by default)
+
+### Response fields (per account)
+
+<ResponseField name="Username" type="string" required>
+  The Roblox username for this account.
+</ResponseField>
+
+<ResponseField name="UserId" type="number" required>
+  The Roblox numeric user ID.
+</ResponseField>
+
+<ResponseField name="Group" type="string" required>
+  The group this account is assigned to. Empty string if unassigned.
+</ResponseField>
+
+<ResponseField name="Alias" type="string" required>
+  The display-name alias set on this account. Empty string if no alias is set.
+</ResponseField>
+
+<ResponseField name="Status" type="string" required>
+  Live session status. One of: `"Offline"`, `"Online"`, `"InGame"`, `"InStudio"`. Resolved at runtime — not persisted to disk.
+</ResponseField>
+
+<ResponseField name="LastUsed" type="string" required>
+  ISO 8601 datetime string of the last time this account was launched.
+</ResponseField>
+
+### Example
+
+<CodeGroup>
+
+```bash request
+curl -H "X-Rift-Password: yourpassword" \
+  http://localhost:7963/getaccounts
+```
+
+```json response
+[
+  {
+    "Username": "BuilderBob",
+    "UserId": 12345678,
+    "Group": "Mains",
+    "Alias": "Bob",
+    "Status": "InGame",
+    "LastUsed": "2024-11-01T14:23:00Z"
+  },
+  {
+    "Username": "FarmAlt99",
+    "UserId": 87654321,
+    "Group": "Alts",
+    "Alias": "",
+    "Status": "Offline",
+    "LastUsed": "2024-10-28T09:05:00Z"
+  }
+]
+```
+
+</CodeGroup>
+
+---
+
+## GET /getcookie
+
+Returns the raw `.ROBLOSECURITY` cookie stored for a single account.
+
+**Permission required:** `WebServerAllowGetCookie` (disabled by default)
+
+<Warning>
+  Enable this permission only if your automation absolutely requires direct cookie access. The `.ROBLOSECURITY` cookie grants full authenticated access to the Roblox account — treat it as a secret and never log or transmit it over untrusted channels.
+</Warning>
+
+### Parameters
+
+<ParamField query="Account" type="string" required>
+  The Roblox username of the account whose cookie you want to retrieve. Must match exactly (case-insensitive lookup is used internally).
+</ParamField>
+
+### Response fields
+
+<ResponseField name="cookie" type="string">
+  The `.ROBLOSECURITY` cookie value as stored in the vault. The `_|WARNING` prefix is stripped at import time, so the stored value is the raw token without any prefix.
+</ResponseField>
+
+### Example
+
+<CodeGroup>
+
+```bash request
+curl -H "X-Rift-Password: yourpassword" \
+  "http://localhost:7963/getcookie?Account=BuilderBob"
+```
+
+```json 200 response
+{
+  "cookie": "ABCDEF1234567890..."
+}
+```
+
+```json 404 response
+{
+  "error": "Not found"
+}
+```
+
+</CodeGroup>

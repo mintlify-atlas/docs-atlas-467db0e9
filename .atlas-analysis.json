@@ -1,0 +1,97 @@
+{
+  "projectType": "saas",
+  "projectName": "Rift CE",
+  "projectDescription": "A free, open-source Roblox account manager for Windows with an encrypted local vault, multi-account switching, health checks, and a built-in local web API.",
+  "theme": "willow",
+  "primaryColor": "#808080",
+  "lightColor": "#acacac",
+  "darkColor": "#191918",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/accounts",
+              "features/launching",
+              "features/health-check",
+              "features/import-export"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/settings",
+              "configuration/launch-profiles",
+              "configuration/encryption",
+              "configuration/backups"
+            ]
+          },
+          {
+            "group": "Integrations",
+            "pages": [
+              "integrations/web-server",
+              "integrations/discord-webhooks",
+              "integrations/process-watcher"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Web API",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api/overview",
+              "api/authentication"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api/accounts",
+              "api/launch",
+              "api/fields"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Encrypted local vault using Windows DPAPI — account cookies never leave the machine",
+    "One-click multi-account switching with optional async multi-launch",
+    "Cookie health checks with Robux balance tracking and history",
+    "Bulk cookie and username/password import with duplicate detection",
+    "Export accounts to JSON or CSV; copy individual account details to clipboard",
+    "Built-in local HTTP web server API for external automation",
+    "Launch profiles for saved place/job ID combinations with optional VIP server support",
+    "FPS unlock and client settings patching on launch",
+    "Process watcher with auto-relaunch, memory threshold, and disconnect detection",
+    "Discord webhook notifications for launches, imports, health checks, and cookie expiry",
+    "Automatic daily backups with configurable retention"
+  ],
+  "publicApiSurface": [
+    "GET /running — server status and account count",
+    "GET /getaccounts — list all accounts (username, userId, group, alias, status)",
+    "GET /getcookie?Account= — retrieve raw cookie for an account",
+    "GET /launchaccount?Account=&PlaceId=&JobId= — launch an account into a game",
+    "GET /setalias?Account=&Alias= — update account alias",
+    "GET /setdescription?Account=&Description= — update account description",
+    "GET /setgroup?Account=&Group= — move account to a group",
+    "GET /getfield?Account=&Field= — read custom field(s) from an account",
+    "GET /setfield?Account=&Field=&Value= — write a custom field to an account",
+    "GET /removefield?Account=&Field= — delete a custom field from an account"
+  ]
+}

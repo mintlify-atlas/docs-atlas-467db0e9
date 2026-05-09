@@ -1,0 +1,277 @@
+---
+title: "Custom field endpoints for account metadata"
+description: "Read and write arbitrary key-value metadata on any account using /getfield, /setfield, and /removefield. Requires the AllowEditing permission."
+---
+
+Custom fields let you attach arbitrary key-value string data to any account. This is useful for tracking notes, external IDs, workflow status, or any metadata you want to associate with an account that does not fit a built-in property. All endpoints on this page — including `/setalias`, `/setdescription`, and `/setgroup` — require the `WebServerAllowEditing` permission, which is disabled by default.
+
+**Permission required for all endpoints on this page:** `WebServerAllowEditing`
+
+When `WebServerAllowEditing` is disabled, all endpoints on this page return:
+
+```json
+{ "error": "Editing disabled" }
+```
+
+<Warning>
+  `WebServerAllowEditing` is off by default because it allows external scripts to modify account data. Enable it only for trusted local automations.
+</Warning>
+
+---
+
+## GET /setalias
+
+Sets the display-name alias for an account. When an alias is set, the Rift CE UI shows it instead of the Roblox username.
+
+### Parameters
+
+<ParamField query="Account" type="string" required>
+  The Roblox username of the account to update.
+</ParamField>
+
+<ParamField query="Alias" type="string" required>
+  The new alias value. Pass an empty string to clear the alias.
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<CodeGroup>
+
+```bash request
+curl -H "X-Rift-Password: yourpassword" \
+  "http://localhost:7963/setalias?Account=BuilderBob&Alias=Bob"
+```
+
+```json response
+{ "success": true }
+```
+
+</CodeGroup>
+
+---
+
+## GET /setdescription
+
+Sets the free-text description note on an account.
+
+### Parameters
+
+<ParamField query="Account" type="string" required>
+  The Roblox username of the account to update.
+</ParamField>
+
+<ParamField query="Description" type="string" required>
+  The new description value. Pass an empty string to clear the description.
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<CodeGroup>
+
+```bash request
+curl -H "X-Rift-Password: yourpassword" \
+  "http://localhost:7963/setdescription?Account=BuilderBob&Description=Main+farming+account"
+```
+
+```json response
+{ "success": true }
+```
+
+</CodeGroup>
+
+---
+
+## GET /setgroup
+
+Assigns an account to a named group.
+
+### Parameters
+
+<ParamField query="Account" type="string" required>
+  The Roblox username of the account to update.
+</ParamField>
+
+<ParamField query="Group" type="string" required>
+  The group name to assign. Pass an empty string to remove the account from its current group.
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<CodeGroup>
+
+```bash request
+curl -H "X-Rift-Password: yourpassword" \
+  "http://localhost:7963/setgroup?Account=BuilderBob&Group=Mains"
+```
+
+```json response
+{ "success": true }
+```
+
+</CodeGroup>
+
+---
+
+## GET /getfield
+
+Reads one or all custom fields from an account.
+
+- **With `Field`:** returns the value of that single field.
+- **Without `Field`:** returns the entire `Fields` dictionary for the account.
+
+### Parameters
+
+<ParamField query="Account" type="string" required>
+  The Roblox username of the account to read from.
+</ParamField>
+
+<ParamField query="Field" type="string">
+  The key of the custom field to retrieve. Omit this parameter to return all fields at once.
+</ParamField>
+
+### Response (single field)
+
+<ResponseField name="field" type="string">
+  The key name of the field that was requested.
+</ResponseField>
+
+<ResponseField name="value" type="string">
+  The stored value. Returns an empty string if the key exists but has no value, or if the key has not been set.
+</ResponseField>
+
+### Response (all fields)
+
+Returns the `Fields` dictionary object directly — an object where each key is a field name and each value is its stored string.
+
+### Examples
+
+<CodeGroup>
+
+```bash get a single field
+curl -H "X-Rift-Password: yourpassword" \
+  "http://localhost:7963/getfield?Account=BuilderBob&Field=proxy"
+```
+
+```bash get all fields
+curl -H "X-Rift-Password: yourpassword" \
+  "http://localhost:7963/getfield?Account=BuilderBob"
+```
+
+```json single field response
+{
+  "field": "proxy",
+  "value": "192.168.1.10:8080"
+}
+```
+
+```json all fields response
+{
+  "proxy": "192.168.1.10:8080",
+  "status": "active",
+  "external-id": "acct-001"
+}
+```
+
+```json 404 response
+{ "error": "Account not found" }
+```
+
+</CodeGroup>
+
+---
+
+## GET /setfield
+
+Creates or overwrites a custom field on an account.
+
+### Parameters
+
+<ParamField query="Account" type="string" required>
+  The Roblox username of the account to update.
+</ParamField>
+
+<ParamField query="Field" type="string" required>
+  The key name of the custom field. Must not be empty — a missing or empty `Field` returns `400 Bad Request`.
+</ParamField>
+
+<ParamField query="Value" type="string" required>
+  The string value to store. Pass an empty string to store an empty value (different from removing the field).
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<CodeGroup>
+
+```bash request
+curl -H "X-Rift-Password: yourpassword" \
+  "http://localhost:7963/setfield?Account=BuilderBob&Field=proxy&Value=192.168.1.10:8080"
+```
+
+```json response
+{ "success": true }
+```
+
+```json 400 response
+{ "error": "Field name required" }
+```
+
+</CodeGroup>
+
+---
+
+## GET /removefield
+
+Deletes a custom field from an account. The changes are saved to disk immediately.
+
+### Parameters
+
+<ParamField query="Account" type="string" required>
+  The Roblox username of the account to update.
+</ParamField>
+
+<ParamField query="Field" type="string" required>
+  The key name of the custom field to remove. Must not be empty — a missing or empty `Field` returns `400 Bad Request`.
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  `true` on success. Returned even if the key did not previously exist.
+</ResponseField>
+
+<CodeGroup>
+
+```bash request
+curl -H "X-Rift-Password: yourpassword" \
+  "http://localhost:7963/removefield?Account=BuilderBob&Field=proxy"
+```
+
+```json response
+{ "success": true }
+```
+
+```json 404 response
+{ "error": "Account not found" }
+```
+
+```json 400 response
+{ "error": "Field name required" }
+```
+
+</CodeGroup>

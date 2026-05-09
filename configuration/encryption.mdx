@@ -1,0 +1,81 @@
+---
+title: "Account data encryption in Rift CE: DPAPI and AES-256"
+description: "Rift CE encrypts your account vault with Windows DPAPI by default. Learn how DPAPI scoping works and when to switch to AES-256 instead."
+---
+
+Rift CE stores all account cookies, passwords, and metadata in a single encrypted binary file at `%LocalAppData%\RiftCE\accounts.dat`. The entire accounts JSON is encrypted before being written to disk — nothing in the file is readable without decrypting it first, and nothing ever leaves your machine. You can choose between two encryption modes in **Settings → Encryption**.
+
+## Encryption modes
+
+<Tabs>
+  <Tab title="DPAPI (default)">
+
+    **Windows Data Protection API** is the default encryption mode. The operating system handles all key management transparently — Rift CE passes the raw JSON bytes to the Windows `CryptProtectData` API and stores the opaque result.
+
+    **How it works:**
+
+    - Encryption and decryption are scoped to your current **Windows user profile**. The underlying key is derived from your Windows login credentials by the OS.
+    - No key is stored in the application or on disk. The OS unlocks the data automatically when you are logged in as the same user.
+    - Decryption calls `ProtectedData.Unprotect` with `DataProtectionScope.CurrentUser`, which means the data is tied to your specific user account on your specific machine.
+
+    **When to use it:**
+
+    DPAPI is appropriate for the vast majority of users. If you only ever access Rift CE from one Windows user account, you get strong encryption with zero configuration.
+
+    <Warning>
+      DPAPI-encrypted data **cannot be decrypted on a different machine or a different Windows user account**, even on the same machine. Copying `accounts.dat` to another computer or restoring it after a Windows reinstall will result in a decryption failure and an empty vault. Always export to JSON before migrating.
+    </Warning>
+
+  </Tab>
+  <Tab title="AES-256">
+
+    **AES-256** is a symmetric encryption option that lets Rift CE encrypt the vault with a key that is independent of your Windows user profile. This makes the file portable — it can be decrypted on any machine that has the same key.
+
+    **When to use it:**
+
+    - You need to move your vault between machines or Windows user accounts.
+    - You are running Rift CE in a managed or shared environment where DPAPI scoping is a problem.
+
+    <Note>
+      Choose AES-256 only if you have a specific reason to need a portable vault. For everyday use on a single machine, DPAPI is simpler and equally secure.
+    </Note>
+
+  </Tab>
+</Tabs>
+
+## What is encrypted
+
+The encryption covers the **full accounts JSON** — every field on every account, including:
+
+- Username and user ID
+- Security token (`.ROBLOSECURITY` cookie)
+- Password (if `SavePasswords` is enabled)
+- Group, tags, notes, and any custom fields
+
+There are no plaintext fields in `accounts.dat`. The file is binary and opaque without the correct decryption context.
+
+## What is not stored remotely
+
+Rift CE is entirely local. No account data, cookies, or encryption keys are sent to any server. The only outbound network requests made by Rift CE are to the Roblox API on your behalf (for health checks, presence, launching, and cookie refresh) and optionally to Discord webhooks if you configure them.
+
+## Changing the encryption mode
+
+<Steps>
+  <Step title="Open Settings">
+    Click **Settings** in the sidebar.
+  </Step>
+  <Step title="Find the Encryption section">
+    Scroll to the **Encryption** section and select either `Dpapi` or `Aes256` from the dropdown.
+  </Step>
+  <Step title="Restart Rift CE">
+    Close and reopen Rift CE. The vault will be re-encrypted with the new mode the next time it is saved.
+  </Step>
+</Steps>
+
+<Warning>
+  Changing the encryption mode re-encrypts the vault on the next save. If you change from DPAPI to AES-256 and then move the file to another machine, make sure you have the correct key configured on the destination before opening Rift CE there.
+</Warning>
+
+## Backup encryption
+
+Backup files in `%LocalAppData%\RiftCE\backups\` are copies of `accounts.dat` and are encrypted with whichever mode was active at the time the backup was created. A backup created while using DPAPI mode is subject to the same portability limitations as the main vault — see [Backups](/configuration/backups).

@@ -1,0 +1,70 @@
+---
+title: "Install Rift CE on Windows"
+description: "Download and install Rift CE on Windows 10 or later. Requires .NET 8 Runtime. Build from source or download the pre-built release."
+---
+
+This page walks you through getting Rift CE running on your Windows machine. You can either download the pre-built `.exe` from the GitHub releases page or build the project yourself from source using the .NET 8 SDK.
+
+## System requirements
+
+- **Windows 10** or later (x64)
+- **.NET 8 Runtime** — required to run the pre-built binary. [Download from Microsoft](https://dotnet.microsoft.com/download/dotnet/8.0)
+
+If you're building from source, you need the **.NET 8 SDK** instead of just the runtime. The SDK includes everything needed to compile and run the project.
+
+## Install Rift CE
+
+<Tabs>
+  <Tab title="Download">
+    The pre-built release is the fastest way to get started. No installer required.
+
+    <Steps>
+      <Step title="Download the release">
+        Go to the [Rift CE releases page](https://github.com/N3XT3R1337/RiftCE/releases) and download the latest `RiftCE.exe`.
+      </Step>
+      <Step title="Run the executable">
+        Double-click `RiftCE.exe` to launch the app. Windows may show a SmartScreen prompt the first time — click **More info** then **Run anyway**.
+
+        <Note>
+          No installer is needed. You can place `RiftCE.exe` anywhere on your machine and run it directly. All app data is stored separately in `%LocalAppData%\RiftCE\`, not next to the executable.
+        </Note>
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Build from source">
+    Building from source requires the .NET 8 SDK and Git.
+
+    <Steps>
+      <Step title="Clone the repository">
+        ```bash
+        git clone https://github.com/n3xt3r/rift-ce
+        cd rift-ce
+        ```
+      </Step>
+      <Step title="Build in Release configuration">
+        ```bash
+        dotnet build RiftCE.sln -c Release
+        ```
+      </Step>
+      <Step title="Run the output binary">
+        The compiled executable is written to:
+
+        ```
+        RiftCE/bin/Release/net8.0-windows/RiftCE.exe
+        ```
+
+        Run it directly from that path, or copy it wherever you prefer.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Data storage
+
+Rift CE stores all application data — account vault, settings, activity logs — in:
+
+```
+%LocalAppData%\RiftCE\
+```
+
+Paste that path into Windows Explorer's address bar to open the folder. Your vault file is encrypted with Windows DPAPI and is scoped to your Windows user profile.

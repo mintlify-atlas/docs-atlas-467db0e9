@@ -1,0 +1,103 @@
+---
+title: "Discord webhook notifications for Rift CE"
+description: "Send Discord notifications when accounts are launched, imported, health-checked, or have expired cookies. Configure per-event with one webhook URL."
+---
+
+Rift CE can post rich Discord embeds to a channel you control whenever key events occur — an account launches, a batch import completes, a health check finishes, or a cookie is found to be expired. All notifications go to a single webhook URL, and each event type can be toggled on or off independently.
+
+## Setting up a Discord webhook
+
+<Steps>
+  <Step title="Open your Discord server settings">
+    In Discord, open the server where you want to receive notifications. Click the server name at the top-left and select **Server Settings**.
+  </Step>
+  <Step title="Create a webhook">
+    Go to **Integrations** → **Webhooks** → **New Webhook**. Give it a name (for example, "Rift CE") and choose the channel where notifications should appear.
+  </Step>
+  <Step title="Copy the webhook URL">
+    Click **Copy Webhook URL**. The URL looks like `https://discord.com/api/webhooks/123456789/abcdefg...`.
+  </Step>
+  <Step title="Paste the URL into Rift CE">
+    In Rift CE, go to **Settings** → **Discord Webhook**. Paste the URL into the **Webhook URL** field and toggle **Enable Webhook** on. This sets `DiscordWebhookEnabled` to `true` and saves the URL to `DiscordWebhookUrl`.
+  </Step>
+  <Step title="Enable the events you want">
+    Toggle on each event type you want to receive notifications for. See the section below for what each event sends.
+  </Step>
+  <Step title="Test the connection">
+    Click **Test Webhook**. Rift CE posts a test embed to your channel confirming the connection is working, along with your current account count and status.
+  </Step>
+</Steps>
+
+## Per-event toggles
+
+Each event type is controlled by an independent setting. All four are enabled by default when you turn webhooks on.
+
+<AccordionGroup>
+  <Accordion title="WebhookNotifyLaunch — account launched">
+    Fires when you launch an account into a Roblox place, whether triggered from the UI or via the web API.
+
+    The embed includes:
+    - **Account** — the Roblox username
+    - **Place ID** — the numerical place ID launched into
+    - **Time** — the local time the launch was triggered
+
+    Disable this if you launch accounts frequently and the notification volume becomes noisy.
+  </Accordion>
+
+  <Accordion title="WebhookNotifyImport — accounts imported">
+    Fires when a batch import completes, regardless of whether it was triggered by cookie paste, file import, or the web API.
+
+    The embed includes:
+    - The number of accounts successfully imported
+    - The number that failed
+
+    This is useful for confirming that an automated import script ran and how many accounts it added.
+  </Accordion>
+
+  <Accordion title="WebhookNotifyHealthCheck — health check complete">
+    Fires when a health check run finishes across all accounts.
+
+    The embed includes:
+    - **Total** accounts checked
+    - **Valid** — cookies that passed validation
+    - **Invalid** — cookies that failed
+    - **Total Robux** — combined Robux balance across all valid accounts
+
+    Use this to monitor your vault health on a schedule without opening the app.
+  </Accordion>
+
+  <Accordion title="WebhookNotifyCookieExpired — cookie expired">
+    Fires once per account when a health check detects that account's cookie is no longer valid.
+
+    The embed names the specific account whose cookie expired. If multiple accounts expire in the same health check run, you receive one notification per expired account.
+
+    This is the most actionable event — it tells you exactly which accounts need a fresh cookie before they can be used.
+  </Accordion>
+</AccordionGroup>
+
+## Notification format
+
+All notifications are sent as Discord rich embeds with:
+
+- A title describing the event
+- A description with the key details
+- Inline fields for structured data where applicable
+- A UTC timestamp on every embed
+- **Rift CE** as the webhook username
+
+The embed color varies slightly by event type but stays within a muted blue-grey palette that matches Rift CE's UI.
+
+<Note>
+  Rift CE sends notifications directly from your machine to the Discord webhook URL. No data passes through any Rift server. If `DiscordWebhookEnabled` is `false` or the URL is blank, all webhook calls are silently skipped — they never fail or block other operations. The HTTP timeout for webhook requests is 10 seconds.
+</Note>
+
+## Settings reference
+
+| Setting | Type | Default | Description |
+|---|---|---|---|
+| `DiscordWebhookEnabled` | bool | `false` | Master toggle for all webhook notifications |
+| `DiscordWebhookUrl` | string | `""` | Discord webhook URL |
+| `WebhookNotifyLaunch` | bool | `true` | Notify when an account is launched |
+| `WebhookNotifyImport` | bool | `true` | Notify when accounts are imported |
+| `WebhookNotifyHealthCheck` | bool | `true` | Notify when a health check completes |
+| `WebhookNotifyCookieExpired` | bool | `true` | Notify when a cookie is found expired |

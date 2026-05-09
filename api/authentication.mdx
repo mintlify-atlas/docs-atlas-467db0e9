@@ -1,0 +1,86 @@
+---
+title: "Authenticating with the Rift CE web API"
+description: "Pass your configured password via X-Rift-Password header or ?password= query param. All requests are validated before reaching any endpoint."
+---
+
+The Rift CE web API uses a simple password-based authentication scheme. You configure the password in **Settings → Web Server**, then supply it with every request. Authentication is checked before any endpoint logic runs — a bad or missing credential short-circuits the request immediately.
+
+## Passing your password
+
+There are two ways to authenticate:
+
+<Steps>
+  <Step title="HTTP header (recommended)">
+    Add the `X-Rift-Password` header to your request:
+
+    ```bash
+    curl -H "X-Rift-Password: yourpassword" http://localhost:7963/getaccounts
+    ```
+
+    Prefer this method in scripts and automation — it keeps credentials out of URLs and server logs.
+  </Step>
+  <Step title="Query parameter (quick testing)">
+    Append `?password=yourpassword` to the URL:
+
+    ```bash
+    curl "http://localhost:7963/getaccounts?password=yourpassword"
+    ```
+
+    This is convenient for one-off testing in a browser address bar, but avoid it in production scripts.
+  </Step>
+</Steps>
+
+Both methods are checked in order. If `X-Rift-Password` is present it takes precedence; otherwise the `password` query parameter is read.
+
+## Disabling authentication
+
+Setting `WebServerRequirePassword` to `false` in Settings disables the password check entirely. All requests are accepted without any credential.
+
+<Warning>
+  Only disable authentication if the server is strictly localhost-only (`WebServerAllowExternal` is off) and no other process on the machine should be able to interact with your accounts. Leaving authentication off while `WebServerAllowExternal` is enabled exposes your vault to anyone on your network.
+</Warning>
+
+## 401 Unauthorized
+
+When `WebServerRequirePassword` is `true` and the supplied password does not match, the server returns:
+
+```json
+{ "error": "Unauthorized" }
+```
+
+## Permission flags
+
+Authentication grants access to the server — not necessarily to every endpoint. Each category of endpoint is independently gated by a permission flag in **Settings → Web Server**. Calling a disabled endpoint returns `403 Forbidden` even with a valid password.
+
+| Flag | Default | Endpoints controlled |
+|---|---|---|
+| `WebServerAllowGetAccounts` | `true` | `GET /getaccounts` |
+| `WebServerAllowGetCookie` | `false` | `GET /getcookie` |
+| `WebServerAllowLaunch` | `true` | `GET /launchaccount` |
+| `WebServerAllowEditing` | `false` | `/setalias`, `/setdescription`, `/setgroup`, `/getfield`, `/setfield`, `/removefield` |
+
+```json
+{ "error": "Forbidden" }
+```
+
+<Note>
+  `WebServerAllowGetCookie` and `WebServerAllowEditing` are off by default because they expose sensitive data or allow modifications to your vault. Enable them only when your automation genuinely requires them.
+</Note>
+
+## Examples
+
+<CodeGroup>
+
+```bash header method
+curl -H "X-Rift-Password: yourpassword" http://localhost:7963/getaccounts
+```
+
+```bash query parameter method
+curl "http://localhost:7963/getaccounts?password=yourpassword"
+```
+
+</CodeGroup>
+
+<Tip>
+  Store your password in an environment variable and reference it in scripts rather than hardcoding it: `curl -H "X-Rift-Password: $RIFT_PASSWORD" http://localhost:7963/getaccounts`
+</Tip>

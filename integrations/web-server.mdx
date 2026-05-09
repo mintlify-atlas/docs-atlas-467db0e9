@@ -1,0 +1,145 @@
+---
+title: "Built-in local web server for automation"
+description: "Enable Rift CE's local HTTP server to automate launches, read account data, and update account fields from external scripts or other tools."
+---
+
+Rift CE includes an optional local HTTP server that external scripts, bots, or tools can use to interact with your account vault. You can list accounts, retrieve cookies, trigger launches, and read or write custom fields — all over plain HTTP requests from the same machine or, optionally, your local network.
+
+## Enabling the web server
+
+<Steps>
+  <Step title="Open Settings">
+    In Rift CE, click the **Settings** button in the top navigation bar.
+  </Step>
+  <Step title="Enable the server">
+    Scroll to the **Web Server** section and toggle **Enable Web Server** on.
+  </Step>
+  <Step title="Set a port">
+    The default port is **7963**. Change it if that port is already in use on your machine. The setting is `WebServerPort`.
+  </Step>
+  <Step title="Set a password">
+    Enter a password in the **Password** field. By default `WebServerRequirePassword` is enabled — all requests must supply this password. Leave the field blank only in isolated environments where no other process can reach the port.
+  </Step>
+</Steps>
+
+<Note>
+  By default the server only binds to `http://localhost:{port}/`. Nothing outside your machine can reach it. Enable **Allow External Access** (`WebServerAllowExternal`) only if you need requests from other devices on your network — this binds to `http://+:{port}/` and may require Windows Firewall rule changes or administrator privileges.
+</Note>
+
+## Authentication
+
+Every request is authenticated with a shared password. Supply it using either method:
+
+- **Header**: `X-Rift-Password: your-password`
+- **Query parameter**: `?password=your-password`
+
+Requests without a valid credential when `WebServerRequirePassword` is `true` receive a `401 Unauthorized` response.
+
+## Permission flags
+
+Each category of endpoint is independently gated by a permission flag in Settings. Calling a disabled endpoint returns `403 Forbidden`.
+
+| Setting | Default | What it controls |
+|---|---|---|
+| `WebServerAllowGetAccounts` | `true` | `GET /getaccounts` |
+| `WebServerAllowGetCookie` | `false` | `GET /getcookie` |
+| `WebServerAllowLaunch` | `true` | `GET /launchaccount` |
+| `WebServerAllowEditing` | `false` | `/setalias`, `/setdescription`, `/setgroup`, `/getfield`, `/setfield`, `/removefield` |
+
+`WebServerAllowGetCookie` and `WebServerAllowEditing` are disabled by default because they expose sensitive data or allow vault modifications. Enable them only for trusted local automations.
+
+## Endpoints
+
+### Status
+
+| Method | Path | Auth required | Permission |
+|---|---|---|---|
+| `GET` | `/running` | No | None |
+
+Returns the server version and total account count. Useful as a health check from your automation before issuing further requests.
+
+### Accounts
+
+| Method | Path | Auth required | Permission |
+|---|---|---|---|
+| `GET` | `/getaccounts` | Yes | `WebServerAllowGetAccounts` |
+| `GET` | `/getcookie?Account=` | Yes | `WebServerAllowGetCookie` |
+
+`/getaccounts` returns a JSON array of all accounts with `Username`, `UserId`, `Group`, `Alias`, `Status`, and `LastUsed`. `/getcookie` returns the raw `.ROBLOSECURITY` cookie for a single account — handle this value with care.
+
+### Launching
+
+| Method | Path | Auth required | Permission |
+|---|---|---|---|
+| `GET` | `/launchaccount?Account=&PlaceId=&JobId=` | Yes | `WebServerAllowLaunch` |
+
+`Account` is the Roblox username (required). `PlaceId` is optional — omit it to open Roblox home. `JobId` is optional and only applies when `PlaceId` is provided.
+
+### Editing
+
+All editing endpoints require `WebServerAllowEditing`.
+
+| Method | Path | Parameters |
+|---|---|---|
+| `GET` | `/setalias` | `Account`, `Alias` |
+| `GET` | `/setdescription` | `Account`, `Description` |
+| `GET` | `/setgroup` | `Account`, `Group` |
+| `GET` | `/getfield` | `Account`, `Field` (omit `Field` to return all fields) |
+| `GET` | `/setfield` | `Account`, `Field`, `Value` |
+| `GET` | `/removefield` | `Account`, `Field` |
+
+Custom fields (`getfield` / `setfield` / `removefield`) are arbitrary key-value pairs stored per account. Use them to attach metadata like farm type, proxy address, or last-run timestamps to accounts.
+
+## Response format
+
+All responses are `Content-Type: application/json`. Success responses have HTTP status `200`. Error responses follow this shape:
+
+```json
+{ "error": "Description of the problem" }
+```
+
+| Status | Meaning |
+|---|---|
+| `200` | Success |
+| `400` | Bad request (e.g. missing required parameter) |
+| `401` | Wrong or missing password |
+| `403` | Permission flag is disabled |
+| `404` | Account or route not found |
+| `500` | Unexpected server error |
+
+## Example requests
+
+<CodeGroup>
+
+```bash check server is running
+curl http://localhost:7963/running
+```
+
+```bash list all accounts
+curl -H "X-Rift-Password: your-password" \
+  http://localhost:7963/getaccounts
+```
+
+```bash launch an account into a place
+curl -H "X-Rift-Password: your-password" \
+  "http://localhost:7963/launchaccount?Account=YourUsername&PlaceId=10449761463"
+```
+
+```bash launch into a specific server
+curl -H "X-Rift-Password: your-password" \
+  "http://localhost:7963/launchaccount?Account=YourUsername&PlaceId=10449761463&JobId=abc123"
+```
+
+```bash read a custom field
+curl -H "X-Rift-Password: your-password" \
+  "http://localhost:7963/getfield?Account=YourUsername&Field=proxy"
+```
+
+```bash write a custom field
+curl -H "X-Rift-Password: your-password" \
+  "http://localhost:7963/setfield?Account=YourUsername&Field=proxy&Value=192.168.1.10:8080"
+```
+
+</CodeGroup>
+
+For a complete reference of all endpoints with full request and response schemas, see the [Web API reference](/api/overview).

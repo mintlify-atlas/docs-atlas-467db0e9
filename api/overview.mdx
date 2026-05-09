@@ -1,0 +1,81 @@
+---
+title: "Rift CE local web API overview"
+description: "Rift CE exposes a local HTTP JSON API on port 7963. Use it to integrate account launches, reads, and edits into your own scripts and tools."
+---
+
+Rift CE includes an optional local HTTP server that you can enable from **Settings → Web Server**. When running, it listens on `localhost:7963` (or a custom port you configure) and accepts plain HTTP GET requests, returning JSON responses. All responses use `Content-Type: application/json`.
+
+## Base URL
+
+```
+http://localhost:7963
+```
+
+The port is configurable via `WebServerPort` in Settings. By default the server only accepts connections from `localhost`. Enable `WebServerAllowExternal` to bind on all interfaces (`http://+:{port}/`), which is required for requests from other machines on your network.
+
+<Note>
+  The web server is disabled by default. Toggle **Enable Web Server** on in **Settings → Web Server** before making any requests.
+</Note>
+
+## Authentication
+
+Every request is validated before reaching any endpoint. Supply your configured password using the `X-Rift-Password` header or the `?password=` query parameter. A missing or incorrect password returns `401 Unauthorized`.
+
+See the [authentication guide](/api/authentication) for full details and examples.
+
+## Endpoint summary
+
+All endpoints use HTTP `GET`. There are no `POST`, `PUT`, or `DELETE` methods.
+
+| Endpoint | Permission flag | Description |
+|---|---|---|
+| `GET /running` | None | Server status, version, and account count |
+| `GET /getaccounts` | `WebServerAllowGetAccounts` | List all accounts with metadata |
+| `GET /getcookie` | `WebServerAllowGetCookie` | Get the raw `.ROBLOSECURITY` cookie for an account |
+| `GET /launchaccount` | `WebServerAllowLaunch` | Trigger a Roblox launch for an account |
+| `GET /setalias` | `WebServerAllowEditing` | Set the alias on an account |
+| `GET /setdescription` | `WebServerAllowEditing` | Set the description on an account |
+| `GET /setgroup` | `WebServerAllowEditing` | Set the group on an account |
+| `GET /getfield` | `WebServerAllowEditing` | Read one or all custom fields on an account |
+| `GET /setfield` | `WebServerAllowEditing` | Write a custom field on an account |
+| `GET /removefield` | `WebServerAllowEditing` | Delete a custom field from an account |
+
+## Common error codes
+
+| Status | Meaning |
+|---|---|
+| `401` | Wrong or missing password |
+| `403` | Required permission flag is disabled in Settings |
+| `404` | Account not found, or unknown endpoint |
+| `500` | Unexpected server-side error |
+
+Error responses always follow this shape:
+
+```json
+{ "error": "Description of the problem" }
+```
+
+## Status check
+
+`GET /running` requires no authentication and no parameters. Use it to verify the server is up before issuing further requests.
+
+```json
+{ "running": true, "version": "1.0.0", "accounts": 5 }
+```
+
+## Explore the reference
+
+<CardGroup cols={2}>
+  <Card title="Authentication" icon="key" href="/api/authentication">
+    How to pass your password and which permission flags gate each endpoint.
+  </Card>
+  <Card title="Account endpoints" icon="users" href="/api/accounts">
+    List accounts, check status, and retrieve cookies.
+  </Card>
+  <Card title="Launch endpoint" icon="rocket" href="/api/launch">
+    Trigger Roblox launches with optional place and server targeting.
+  </Card>
+  <Card title="Custom field endpoints" icon="tags" href="/api/fields">
+    Read and write arbitrary key-value metadata on any account.
+  </Card>
+</CardGroup>
